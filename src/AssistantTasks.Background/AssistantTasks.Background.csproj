@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>assistant-tasks-background</AssemblyName>
+    <RootNamespace>AssistantTasks</RootNamespace>
+    <PublishAot>true</PublishAot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\AssistantTasks\AssistantTasks.csproj" />
+  </ItemGroup>
+</Project>

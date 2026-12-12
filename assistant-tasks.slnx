@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/AssistantTasks/AssistantTasks.csproj" />
+  <Project Path="src/AssistantTasks.Console/AssistantTasks.Console.csproj" />
+  <Project Path="src/AssistantTasks.Background/AssistantTasks.Background.csproj" />
+
+  <Project Path="tests/AssistantTasks.Tests/AssistantTasks.Tests.csproj" />
+</Solution>
