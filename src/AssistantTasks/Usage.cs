@@ -31,7 +31,7 @@ public static class Usage
         {
             if (!File.Exists(path))
                 return null;
-            var week = (JsonNode.Parse(File.ReadAllText(path)) as JsonObject)?["limit_week"] as JsonObject;
+            var week = (ReadShared(path) as JsonObject)?["limit_week"] as JsonObject;
             if (week?["used"] is not JsonValue used || !used.TryGetValue<double>(out var percent))
                 return null;
             if (!DateTime.TryParse((string?)week["used_read"], En, DateTimeStyles.None, out var read)
@@ -47,29 +47,43 @@ public static class Usage
     }
 
     /// <summary>A statusline's record: <c>{"read_at": s, "rate_limits": {"seven_day": {"resets_at": s, "used_percentage": n}}}</c>
-    /// (epoch seconds; without read_at, the file's time).</summary>
+    /// (epoch seconds, a fraction allowed; without read_at, the file's time).</summary>
     internal static WeekReading? FromStatusline(string path, Action<string>? log)
     {
         try
         {
             if (!File.Exists(path))
                 return null;
-            var root = JsonNode.Parse(File.ReadAllText(path)) as JsonObject;
+            var root = ReadShared(path) as JsonObject;
             var week = root?["rate_limits"]?["seven_day"] as JsonObject;
             if (week?["used_percentage"] is not JsonValue used || !used.TryGetValue<double>(out var percent)
-                || week["resets_at"] is not JsonValue resets || !resets.TryGetValue<long>(out var resetsAt))
+                || week["resets_at"] is not JsonValue resets || !resets.TryGetValue<double>(out var resetsAt))
                 return null;
-            var read = root!["read_at"] is JsonValue ra && ra.TryGetValue<long>(out var readAt)
-                ? DateTimeOffset.FromUnixTimeSeconds(readAt).LocalDateTime
+            // A status line writes read_at with a fraction (1797238777.24): read as a double, not a long (0.1.1).
+            var read = root!["read_at"] is JsonValue ra && ra.TryGetValue<double>(out var readAt)
+                ? Epoch(readAt)
                 : File.GetLastWriteTime(path);
-            return new WeekReading(percent, read, DateTimeOffset.FromUnixTimeSeconds(resetsAt).LocalDateTime, "statusline");
+            return new WeekReading(percent, read, Epoch(resetsAt), "statusline");
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or FormatException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException or FormatException or ArgumentOutOfRangeException)
         {
             log?.Invoke($"weekly headroom: the statusline's record doesn't read ({error.Message}); not used");
             return null;
         }
     }
+
+    /// <summary>Opens with share-delete (0.1.1), as claude-usage's own reader does: both files are replaced through a temp
+    /// file (the status line's record each minute, the report daily), and a reader that doesn't share delete blocks a
+    /// writer's rename or delete outright (a sharing violation), where with it only a plain replace has to wait for the
+    /// read's millisecond (the writers retry).</summary>
+    internal static JsonNode? ReadShared(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return JsonNode.Parse(stream);
+    }
+
+    private static DateTime Epoch(double seconds) =>
+        DateTimeOffset.FromUnixTimeMilliseconds((long)Math.Round(seconds * 1000)).LocalDateTime;
 
     /// <summary>Whether wanted-by is within a working day: on or before the next working day (Monday to Friday) after
     /// today, so Friday's "wanted Monday" counts, and anything overdue does.</summary>

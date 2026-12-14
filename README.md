@@ -97,7 +97,11 @@ you.
   starts one now, past the limits, and isn't counted.
 - **None past 75% of the limit week** (`week_percent`), unless wanted within a working day (by the next weekday, or
   overdue). The week is read from claude-usage's report file (`usage_file`) and, if set, a statusline record
-  (`statusline_file`): the latest reading whose week hasn't reset. No reading: the guard is skipped.
+  (`statusline_file`; `claude-usage statusline` writes one at claude-usage's `limits_file`): the latest reading whose
+  week hasn't reset. No reading: the guard is skipped. **Both are opened with share-delete (0.1.1)**, as claude-usage's reader is,
+  so a read never blocks a writer's rename or delete outright (claude-usage replaces its report, the status line its
+  record each minute; each retries a replace that lands mid-read), and the record's `read_at` may carry a fraction
+  (`1797238777.24`), as a status line writes it.
 
 ## The jobs: what claude-headless needs
 
